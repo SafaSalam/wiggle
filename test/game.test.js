@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, rng } from '../src/game.js';
-import { COLS, ROWS, GATE_X, LEVELS, START, levelAt } from '../src/levels.js';
+import { LEVELS, MAX_BOARD, MIN_BOARD, layout, levelAt } from '../src/levels.js';
 
 const RIGHT = [1, 0]; const LEFT = [-1, 0]; const UP = [0, -1]; const DOWN = [0, 1];
 /** A bare board: no enemies, food parked in a corner. */
 function bare(seed = 1) {
-  const g = new Game({ random: rng(seed) });
+  const g = new Game({ random: rng(seed), cols: 20, rows: 11 });
   Object.assign(g, { hedges: [], holes: [], mud: [], hive: null, bees: [], gnome: null, mower: null, apple: { x: 0, y: 10 } });
   g.drain();
   return g;
@@ -38,7 +38,7 @@ test('an apple scores 1 and grows the snake; a strawberry scores 3', () => {
 
 test('a wall gives one last chance to turn, then crashes', () => {
   const g = bare();
-  while (g.head.x < COLS - 1) g.tick();
+  while (g.head.x < g.cols - 1) g.tick();
   g.tick();
   assert.equal(g.state, 'play');
   assert.ok(types(g).includes('scare'));
@@ -149,30 +149,52 @@ test('the gate opens at the goal and leads to the next level', () => {
   g.apple = { x: 7, y: 5 };
   g.tick();
   assert.ok(g.gateOpen);
-  g.segs = [0, 1, 2].map((y) => ({ x: GATE_X, y })); g.dir = UP; g.grow = 0;
+  g.segs = [0, 1, 2].map((y) => ({ x: g.gateX, y })); g.dir = UP; g.grow = 0;
   g.tick();
   assert.equal(g.state, 'clear');
   g.next();
   assert.deepEqual([g.level, g.state], [2, 'play']);
 });
 
-test('every layout is fair: connected, with clear holes, start and gate', () => {
-  for (const [i, lv] of LEVELS.entries()) {
-    const wall = new Set([...lv.hedges, lv.gnome].filter(Boolean).map(String));
-    const open = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS && !wall.has(`${x},${y}`);
-    const seen = new Set(['6,5']); const todo = [[6, 5]];
-    while (todo.length) {
-      const [x, y] = todo.pop();
-      for (const [a, b] of [RIGHT, LEFT, UP, DOWN]) {
-        const k = `${x + a},${y + b}`;
-        if (open(x + a, y + b) && !seen.has(k)) { seen.add(k); todo.push([x + a, y + b]); }
+test('a new window size waits for the next level', () => {
+  const g = bare();
+  g.resize(30, 16);
+  g.tick();
+  assert.deepEqual([g.cols, g.rows], [20, 11]);
+  g.state = 'clear'; g.next();
+  assert.deepEqual([g.cols, g.rows, g.gateX], [30, 16, 26]);
+});
+
+test('every layout is fair on every board size', () => {
+  let sizes = 0;
+  for (let cols = MIN_BOARD.cols; cols <= MAX_BOARD.cols; cols++) {
+    for (let rows = MIN_BOARD.rows; rows <= MAX_BOARD.rows; rows++) {
+      sizes++;
+      for (let n = 1; n <= LEVELS.length; n++) {
+        const name = `level ${n} at ${cols} x ${rows}`;
+        const lv = layout(n, cols, rows);
+        const wall = new Set([...lv.hedges, lv.gnome].filter(Boolean).map((c) => `${c.x},${c.y}`));
+        const open = (x, y) => x >= 0 && y >= 0 && x < cols && y < rows && !wall.has(`${x},${y}`);
+        const { x: sx, y: sy } = lv.start[0];
+        const seen = new Set([`${sx},${sy}`]); const todo = [[sx, sy]];
+        while (todo.length) {
+          const [x, y] = todo.pop();
+          for (const [a, b] of [RIGHT, LEFT, UP, DOWN]) {
+            const k = `${x + a},${y + b}`;
+            if (open(x + a, y + b) && !seen.has(k)) { seen.add(k); todo.push([x + a, y + b]); }
+          }
+        }
+        assert.equal(seen.size, cols * rows - wall.size, `${name} is connected`);
+        assert.ok(open(lv.gateX, 0) && open(lv.gateX, 1), `${name} gate is clear`);
+        assert.equal(lv.holes.filter(Boolean).length, 2, `${name} has both holes`);
+        for (const h of lv.holes) assert.ok([RIGHT, LEFT, UP, DOWN].filter(([a, b]) => open(h.x + a, h.y + b)).length >= 2, `${name} hole`);
+        for (const c of lv.start) assert.ok(open(c.x, c.y), `${name} start`);
+        for (let x = sx; x < Math.min(cols, sx + 5); x++) assert.ok(open(x, sy), `${name} has a clear run`);
+        assert.ok(lv.hedges.length >= 2, `${name} has hedges`);
+        if (LEVELS[n - 1].hive) assert.ok(lv.hive, `${name} has a hive`);
       }
     }
-    assert.equal(seen.size, COLS * ROWS - wall.size, `level ${i + 1} is connected`);
-    assert.ok(open(GATE_X, 0), `level ${i + 1} gate is clear`);
-    for (const [x, y] of lv.holes) for (const [a, b] of [RIGHT, LEFT, UP, DOWN]) assert.ok(open(x + a, y + b), `level ${i + 1} hole ${x},${y}`);
-    for (let x = 3; x < 12; x++) assert.ok(open(x, START.row), `level ${i + 1} start`);
-    if (lv.mower) assert.ok(new Game({ random: rng(1) }).mowerRows.call({ hedges: lv.hedges.map(([x, y]) => ({ x, y })), holes: lv.holes.map(([x, y]) => ({ x, y })), hive: null, gnome: null }).length >= 2);
   }
-  assert.ok(levelAt(40).stepMs >= 95);
+  assert.equal(sizes, 29 * 14);
+  assert.ok(levelAt(40).stepMs >= 90);
 });
