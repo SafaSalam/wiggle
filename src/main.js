@@ -86,17 +86,20 @@ function banner(title, line) {
   bannerTimer = setTimeout(() => $('banner').classList.remove('on'), 2600);
 }
 
+/** Four levels make a day. */
+const day = () => Math.ceil(game.level / 4);
+const when = () => (day() > 1 ? `Day ${day()}, ${game.time.toLowerCase()}` : game.time);
+
 const LEAF = ['#c3f07a', '#7ecb4b', '#fff6b0'];
 const ON = {
   level: (e) => {
     wait = 1.1;
     const hint = touch.matches && e.level === 1 ? 'Swipe to steer. ' : '';
-    banner(`Level ${e.level}`, hint + game.intro);
-    pips();
+    banner(when(), hint + game.intro);
   },
   eat: (e) => {
     renderer.setMood('eat', 0.3);
-    renderer.burst(game.head.x, game.head.y, e.kind === 'apple' ? ['#ee3340', '#ff8a80', '#6fce4e'] : ['#ff4668', '#ffe08a'], 12);
+    renderer.burst(game.head.x, game.head.y, e.kind === 'crop' ? ['#ff9abb', '#ffffff', '#6fce4e', '#ffd84d'] : ['#ffc933', '#fffbe0'], 14);
     renderer.pop(game.head.x, game.head.y, `+${e.points}`);
   },
   power: (e) => { renderer.burst(game.head.x, game.head.y, LEAF, 16, 200); toast(POWER_NAMES[e.kind], 1300); },
@@ -105,7 +108,7 @@ const ON = {
   mud: () => renderer.burst(game.head.x, game.head.y, ['#6d4527', '#8c5c36'], 10),
   scare: () => renderer.setMood('scared', 0.35),
   sting: () => { renderer.setMood('scared', 0.6); renderer.pop(game.head.x, game.head.y, 'Ouch!'); },
-  cut: (e) => e.lost.forEach((s) => renderer.burst(s.x, s.y, ['#6a6cf5', '#98a2ff', '#c3f07a'], 6)),
+  cut: (e) => e.lost.forEach((s) => renderer.burst(s.x, s.y, ['#f4568d', '#ffc2d6', '#6cc643'], 6)),
   hive: () => toast('One more bee!', 1500),
   crash: () => { renderer.shake = 1; wait = 1.1; saveBest(); },
   clear: () => { wait = 0.9; renderer.burst(game.gateX, 0, LEAF, 30, 260); },
@@ -126,28 +129,22 @@ function saveBest() {
 
 function text(id, value) { if ($(id).textContent !== String(value)) $(id).textContent = value; }
 
-/** One apple for each bite the gate needs. */
-function pips() {
-  $('pips').removeAttribute('aria-label');
-  $('pips').replaceChildren(...Array.from({ length: game.goal }, () => document.createElement('i')));
-}
-
 function hud() {
   if (!game) return;
   text('score', game.score);
   text('best', best || game.score ? `Best ${Math.max(best, game.score)}` : '');
-  text('level', `Level ${game.level}`);
-  const label = game.gateOpen ? 'The gate is open' : `${game.eaten} of ${game.goal} eaten`;
-  if ($('pips').getAttribute('aria-label') === label) return;
-  $('pips').setAttribute('aria-label', label);
-  [...$('pips').children].forEach((p, i) => p.classList.toggle('full', i < game.eaten));
-  $('gateIcon').src = `assets/gate-${game.gateOpen ? 'open' : 'closed'}.svg`;
-  $('gateIcon').classList.toggle('open', game.gateOpen);
+  text('day', `Day ${day()}`);
+  text('time', game.time);
+  $('hud').dataset.time = game.time;
+  const left = game.goal - game.eaten;
+  text('goal', game.gateOpen ? 'The gate is open' : `${left} more to open the gate`);
 }
+
+const reached = () => `Pip made it to ${game.time.toLowerCase()} on day ${day()}.`;
 
 function gameOver() {
   text('finalScore', game.score);
-  text('finalNote', record ? `A new best! You reached level ${game.level}.` : `Best ${best}. You reached level ${game.level}.`);
+  text('finalNote', record ? `Your best harvest yet! ${reached()}` : `Best ${best}. ${reached()}`);
   show('over');
 }
 
