@@ -65,7 +65,7 @@ async function run(name, viewport, level, touch = false) {
 await Promise.all([
   run('laptop', { width: 1280, height: 680 }, 1), run('phone', { width: 390, height: 780 }, 1, true),
   run('desktop', { width: 1920, height: 960 }, 4), run('tablet', { width: 820, height: 1100 }, 3, true),
-  run('landscape', { width: 800, height: 360 }, 2, true), run('panel', { width: 760, height: 620 }, 2),
+  run('landscape', { width: 800, height: 360 }, 2, true), run('panel', { width: 1000, height: 640 }, 2),
 ]);
 await browser.close();
 server.close();
