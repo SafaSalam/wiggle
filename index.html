@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>Wiggle</title>
-<meta name="claude:search" content="A playable snake game set in a cottage garden. Steer Pip, a blue snake with a leaf sprout, to eat apples and strawberries while dodging a lawnmower, bees, mole holes, mud, hedges and a sneaky gnome. Fill the bar to open the garden gate and reach the next level. Bright cartoon look; keyboard, swipe or on-screen arrows. Similar to Google Snake.">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#3c8f4a">
+<meta name="claude:search" content="A playable snake game set in a cottage garden. Steer Pip, a blue snake with a leaf sprout, to eat apples and strawberries while dodging a lawnmower, bees, mole holes, mud, hedges and a sneaky gnome. Collect enough to open the garden gate and reach the next level. Bright cartoon look; keyboard, swipe or on-screen arrows. Similar to Google Snake.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#23683c">
 <link rel="icon" href="assets/apple.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;700;800;900&display=swap">
 <link rel="stylesheet" href="styles.css">
@@ -13,18 +13,17 @@
 <body data-screen="start">
 
 <main id="game">
-  <div id="stage">
-    <div id="hud">
-      <div class="plate score"><img src="assets/apple.svg" alt=""><b id="score" aria-label="Score">0</b><span id="best">Best 0</span></div>
-      <div class="plate goal"><span id="goal">6 more open the gate</span><div class="track"><div id="bar"></div></div></div>
-      <div class="right">
-        <div class="plate power" id="power" hidden><img id="powerIcon" src="assets/magnet.svg" alt=""><span id="powerText"></span></div>
-        <button type="button" class="round" data-pause aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="2" width="6" height="20" rx="3"/><rect x="15" y="2" width="6" height="20" rx="3"/></svg></button>
-      </div>
+  <canvas id="board" role="img" aria-label="The garden"></canvas>
+  <div id="hud">
+    <div class="pill score"><img src="assets/apple.svg" alt=""><b id="score" aria-label="Score">0</b><span id="best"></span></div>
+    <div class="pill goal"><span id="level">Level 1</span><div id="pips" role="img" aria-label=""></div><img id="gateIcon" src="assets/gate-closed.svg" alt=""></div>
+    <div class="buttons">
+      <button type="button" class="round wide-only" data-mute aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/><path class="on" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
+      <button type="button" class="round" data-pause aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
     </div>
-    <canvas id="board" role="img" aria-label="The garden board"></canvas>
-    <p id="toast" role="status"></p>
   </div>
+  <div id="banner" role="status"><b id="bannerTitle"></b><span id="bannerText"></span></div>
+  <p id="toast" role="status"></p>
   <div id="pad" aria-label="Steering">
     <button type="button" data-key="ArrowUp" aria-label="Up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 15l7-7 7 7"/></svg></button>
     <button type="button" data-key="ArrowLeft" aria-label="Left"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -35,49 +34,61 @@
 
 <section data-panel="start" class="start">
   <h1 aria-label="Wiggle"><span>W</span><span>i</span><span>g</span><span>g</span><span>l</span><span>e</span></h1>
+  <button type="button" class="big" id="play" data-play data-focus disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg><span id="playLabel">0%</span></button>
   <div class="row">
-    <button type="button" class="big" id="play" data-play data-focus disabled><span id="playLabel">0%</span></button>
-    <button type="button" class="plain" data-help>How to play</button>
-    <p id="startBest"></p>
+    <button type="button" class="chip" data-help><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3.2 3.2 0 1 1 4.6 2.9c-1 .5-1.6 1.1-1.6 2.3M12 18.6v.1"/></svg>How to play</button>
+    <button type="button" class="chip" data-mute><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/><path class="on" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span>Sound</span></button>
   </div>
+  <p id="startBest"></p>
 </section>
 
 <section data-panel="pause" class="over" role="dialog" aria-labelledby="pauseTitle" hidden>
   <div class="card">
+    <img class="peek" src="assets/pip-idle.svg" alt="">
     <h2 id="pauseTitle">Paused</h2>
-    <button type="button" class="big" data-resume data-focus>Resume</button>
-    <div class="row">
-      <button type="button" class="plain" data-help>How to play</button>
-      <button type="button" class="plain" data-mute>Turn sound off</button>
-      <button type="button" class="plain" data-play>Start again</button>
+    <button type="button" class="big" data-resume data-focus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>Resume</button>
+    <div class="list">
+      <button type="button" class="chip" data-play><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.3-5.2M19 3.5V8h-4.5"/></svg>Start again</button>
+      <button type="button" class="chip" data-help><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 9a3.2 3.2 0 1 1 4.6 2.9c-1 .5-1.6 1.1-1.6 2.3M12 18.6v.1"/></svg>How to play</button>
+      <button type="button" class="chip" data-mute><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/><path class="on" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span>Sound</span></button>
+      <button type="button" class="chip touch-only" data-arrows><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18M9.5 5.5L12 3l2.5 2.5M9.5 18.5L12 21l2.5-2.5M5.5 9.5L3 12l2.5 2.5M18.5 9.5L21 12l-2.5 2.5"/></svg><span>Arrow buttons</span></button>
+      <button type="button" class="chip" data-home><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 10v9h11v-9"/></svg>Start screen</button>
     </div>
   </div>
 </section>
 
 <section data-panel="over" class="over" role="dialog" aria-labelledby="overTitle" hidden>
   <div class="card">
-    <img src="assets/pip-dizzy.svg" alt="Pip, seeing stars" width="150" height="172">
-    <h2 id="overTitle">Pip crashed with <span id="finalScore">0</span></h2>
+    <img class="peek" src="assets/pip-dizzy.svg" alt="Pip, seeing stars">
+    <h2 id="overTitle">Pip crashed!</h2>
+    <p class="final"><img src="assets/apple.svg" alt="Score"><b id="finalScore">0</b></p>
     <p id="finalNote"></p>
-    <button type="button" class="big" data-play data-focus>Play again</button>
-    <div class="row"><button type="button" class="plain" data-home>Start screen</button></div>
+    <button type="button" class="big" data-play data-focus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.3-5.2M19 3.5V8h-4.5"/></svg>Play again</button>
+    <div class="row"><button type="button" class="chip" data-home><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 10v9h11v-9"/></svg>Start screen</button></div>
   </div>
 </section>
 
 <section data-panel="help" class="over" role="dialog" aria-labelledby="helpTitle" hidden>
   <div class="card help">
     <h2 id="helpTitle">How to play</h2>
-    <p>Steer with the arrow keys or WASD. On a phone, swipe or use the arrows. Eat to fill the bar, then leave through the gate at the top. Space pauses.</p>
+    <p><span class="mouse-only">Steer with the arrow keys or WASD. Space pauses.</span><span class="touch-only">Swipe anywhere to steer. Arrow buttons are in the pause menu.</span> Eat enough to open the gate, then leave through it.</p>
+    <h3>Eat</h3>
     <ul>
       <li><img src="assets/apple.svg" alt=""><span><b>Apple</b> 1 point</span></li>
-      <li><img src="assets/berry.svg" alt=""><span><b>Strawberry</b> 3 points, but it doesn’t stay long</span></li>
-      <li><img src="assets/mower.svg" alt=""><span><b>Lawnmower</b> trims your tail and stops you head-on</span></li>
+      <li><img src="assets/berry.svg" alt=""><span><b>Strawberry</b> 3 points, but be quick</span></li>
+    </ul>
+    <h3>Watch out</h3>
+    <ul>
+      <li><img src="assets/mower.svg" alt=""><span><b>Lawnmower</b> trims your tail, stops you head-on</span></li>
       <li><img src="assets/bee.svg" alt=""><span><b>Bees</b> a sting costs 2 segments</span></li>
-      <li><img src="assets/hive.svg" alt=""><span><b>Hive</b> bump it and one more bee joins in</span></li>
+      <li><img src="assets/hive.svg" alt=""><span><b>Hive</b> bump it and another bee joins in</span></li>
       <li><img src="assets/mole.svg" alt=""><span><b>Mole holes</b> in one, out the other</span></li>
-      <li><img src="assets/gnome.svg" alt=""><span><b>Gnome</b> moves when you head away from it</span></li>
+      <li><img src="assets/gnome.svg" alt=""><span><b>Gnome</b> moves when you head away</span></li>
       <li><img src="assets/mud.svg" alt=""><span><b>Mud</b> slows you for 2 seconds</span></li>
-      <li><img src="assets/magnet.svg" alt=""><span><b>Magnet</b> pulls in food within 3 squares</span></li>
+    </ul>
+    <h3>Power-ups</h3>
+    <ul>
+      <li><img src="assets/magnet.svg" alt=""><span><b>Magnet</b> pulls in nearby food</span></li>
       <li><img src="assets/ghost.svg" alt=""><span><b>Ghost</b> pass through yourself</span></li>
       <li><img src="assets/clock.svg" alt=""><span><b>Slow time</b> obstacles at half speed</span></li>
       <li><img src="assets/scissors.svg" alt=""><span><b>Snip</b> halves your tail, keeps your score</span></li>

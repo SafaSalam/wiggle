@@ -1,5 +1,6 @@
-import { Game, POWER_SECONDS } from './game.js';
-import { Renderer, WIDE, TIGHT } from './render.js';
+import { Game } from './game.js';
+import { Renderer } from './render.js';
+import { steer } from './autopilot.js';
 import { listen } from './input.js';
 import * as audio from './audio.js';
 
@@ -18,6 +19,10 @@ let screen = 'start';           // start, help, play, pause, over
 let back = 'start';             // where the help screen returns to
 let best = Number(store.get('best')) || 0;
 let muted = store.get('muted') === '1';
+let arrows = store.get('arrows') === '1';
+let size = null;                // squares that fit this window
+let demo = null;                // Pip playing alone behind the start screen
+const touch = matchMedia('(pointer: coarse)');
 let last = 0;
 let wait = 0;                   // short hold before a level starts or a result shows
 
@@ -30,13 +35,32 @@ function show(name) {
 
 function start() {
   audio.unlock();
-  game = new Game();
+  demo = null;
+  game = new Game(size);
   window.wiggle = game;         // handy in the console
   renderer.reset();
   show('play');
-  fit();
   handleEvents();
   hud();
+}
+
+function home() {
+  game = null;
+  renderer.reset();
+  text('startBest', best ? `Best score ${best}` : '');
+  show('start');
+}
+
+/** One frame of the garden behind the start screen. */
+function playDemo(dt) {
+  if (!demo || demo.state !== 'play') { demo = new Game(size); demo.load(4); renderer.reset(); }
+  if (!demo.queue.length) {
+    const d = steer(demo);
+    if (d) demo.push(d);
+  }
+  demo.update(dt);
+  demo.drain();
+  renderer.draw(demo, dt);
 }
 
 function pause() {
@@ -53,9 +77,23 @@ function toast(text, ms = 2600) {
   toastTimer = setTimeout(() => $('toast').classList.remove('on'), ms);
 }
 
+let bannerTimer = 0;
+function banner(title, line) {
+  $('bannerTitle').textContent = title;
+  $('bannerText').textContent = line;
+  $('banner').classList.add('on');
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => $('banner').classList.remove('on'), 2600);
+}
+
 const LEAF = ['#c3f07a', '#7ecb4b', '#fff6b0'];
 const ON = {
-  level: (e) => { wait = 0.9; toast(`Level ${e.level}. ${game.intro}`, 3600); },
+  level: (e) => {
+    wait = 1.1;
+    const hint = touch.matches && e.level === 1 ? 'Swipe to steer. ' : '';
+    banner(`Level ${e.level}`, hint + game.intro);
+    pips();
+  },
   eat: (e) => {
     renderer.setMood('eat', 0.3);
     renderer.burst(game.head.x, game.head.y, e.kind === 'apple' ? ['#ee3340', '#ff8a80', '#6fce4e'] : ['#ff4668', '#ffe08a'], 12);
@@ -70,7 +108,7 @@ const ON = {
   cut: (e) => e.lost.forEach((s) => renderer.burst(s.x, s.y, ['#6a6cf5', '#98a2ff', '#c3f07a'], 6)),
   hive: () => toast('One more bee!', 1500),
   crash: () => { renderer.shake = 1; wait = 1.1; saveBest(); },
-  clear: () => { wait = 0.9; renderer.burst(16, 0, LEAF, 30, 260); },
+  clear: () => { wait = 0.9; renderer.burst(game.gateX, 0, LEAF, 30, 260); },
 };
 
 function handleEvents() {
@@ -88,25 +126,28 @@ function saveBest() {
 
 function text(id, value) { if ($(id).textContent !== String(value)) $(id).textContent = value; }
 
+/** One apple for each bite the gate needs. */
+function pips() {
+  $('pips').removeAttribute('aria-label');
+  $('pips').replaceChildren(...Array.from({ length: game.goal }, () => document.createElement('i')));
+}
+
 function hud() {
   if (!game) return;
   text('score', game.score);
-  text('best', `Best ${Math.max(best, game.score)}`);
-  const left = Math.max(0, game.goal - game.eaten);
-  text('goal', game.gateOpen ? 'The gate is open!' : `${left} more ${left === 1 ? 'opens' : 'open'} the gate`);
-  $('bar').style.width = `${Math.min(100, (game.eaten / game.goal) * 100)}%`;
-  const p = game.power;
-  $('power').hidden = !p;
-  if (p) {
-    text('powerText', `${POWER_NAMES[p.kind]} ${Math.ceil(p.t)} s`);
-    if (!$('powerIcon').src.endsWith(`${p.kind}.svg`)) $('powerIcon').src = `assets/${p.kind}.svg`;
-    $('power').style.setProperty('--left', p.t / POWER_SECONDS[p.kind]);
-  }
+  text('best', best || game.score ? `Best ${Math.max(best, game.score)}` : '');
+  text('level', `Level ${game.level}`);
+  const label = game.gateOpen ? 'The gate is open' : `${game.eaten} of ${game.goal} eaten`;
+  if ($('pips').getAttribute('aria-label') === label) return;
+  $('pips').setAttribute('aria-label', label);
+  [...$('pips').children].forEach((p, i) => p.classList.toggle('full', i < game.eaten));
+  $('gateIcon').src = `assets/gate-${game.gateOpen ? 'open' : 'closed'}.svg`;
+  $('gateIcon').classList.toggle('open', game.gateOpen);
 }
 
 function gameOver() {
   text('finalScore', game.score);
-  text('finalNote', record ? 'A new best!' : `Best ${best}. You reached level ${game.level}.`);
+  text('finalNote', record ? `A new best! You reached level ${game.level}.` : `Best ${best}. You reached level ${game.level}.`);
   show('over');
 }
 
@@ -121,29 +162,41 @@ function frame(now) {
     handleEvents();
     hud();
   }
-  if (game && screen !== 'start') renderer.draw(game, screen === 'play' ? dt : 0);
+  if (game) renderer.draw(game, screen === 'play' ? dt : 0);
+  else playDemo(screen === 'start' && !calm.matches ? dt : 0);
   requestAnimationFrame(frame);
 }
 
-/** Wide windows show the whole garden with the score on top; small ones crop to the board. */
+/** Works out how many squares fit the window and tells the game. */
 function fit() {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const tight = w < 820 || h < 480;
-  document.body.classList.toggle('tight', tight);
-  const view = tight ? TIGHT : WIDE;
-  const spare = tight ? $('hud').offsetHeight + 12 : 0;
-  const width = Math.min(w, ((h - spare) * view.w) / view.h);
-  $('stage').style.width = `${Math.floor(width)}px`;
-  $('board').style.aspectRatio = `${view.w} / ${view.h}`;
-  renderer.resize(view);
+  document.body.classList.toggle('arrows', arrows && touch.matches);
+  const pad = document.body.classList.contains('arrows') && h > w ? $('pad').offsetHeight + 12 : 0;
+  size = renderer.setWindow(w, h, $('hud').offsetHeight, pad);
+  game?.resize(size.cols, size.rows);
+  demo = null;
 }
 
 function setMuted(m) {
   muted = m;
   audio.setMuted(m);
   store.set('muted', m ? '1' : '0');
-  for (const b of document.querySelectorAll('[data-mute]')) b.textContent = m ? 'Turn sound on' : 'Turn sound off';
+  for (const b of document.querySelectorAll('[data-mute]')) {
+    b.setAttribute('aria-pressed', String(!m));
+    const label = b.querySelector('span');
+    if (label) label.textContent = m ? 'Sound is off' : 'Sound is on';
+  }
+}
+
+function setArrows(on) {
+  arrows = on;
+  store.set('arrows', on ? '1' : '0');
+  for (const b of document.querySelectorAll('[data-arrows]')) {
+    b.setAttribute('aria-pressed', String(on));
+    b.querySelector('span').textContent = on ? 'Arrow buttons are on' : 'Arrow buttons are off';
+  }
+  fit();
 }
 
 function wire() {
@@ -151,15 +204,17 @@ function wire() {
   click('[data-play]', start);
   click('[data-resume]', pause);
   click('[data-pause]', pause);
-  click('[data-home]', () => { game = null; show('start'); });
+  click('[data-home]', home);
   click('[data-help]', () => { back = screen; show('help'); });
   click('[data-back]', () => show(back));
   click('[data-mute]', () => { audio.unlock(); setMuted(!muted); });
+  click('[data-arrows]', () => setArrows(!arrows));
   listen({
     area: $('game'), pad: $('pad'), pause, active: () => screen === 'play',
     turn: (d) => { game.push(d); if (wait > 0 && game.state === 'play') wait = 0; },
   });
-  window.addEventListener('resize', fit);
+  let resizing = 0;
+  window.addEventListener('resize', () => { clearTimeout(resizing); resizing = setTimeout(fit, 80); });
   const away = () => { if (screen === 'play' && game.state === 'play') show('pause'); };
   window.addEventListener('blur', away);
   document.addEventListener('visibilitychange', () => { if (document.hidden) away(); });
@@ -168,13 +223,15 @@ function wire() {
 
 async function boot() {
   wire();
-  if (best) { text('startBest', `Best score ${best}`); }
+  text('startBest', best ? `Best score ${best}` : '');
   try {
     await renderer.load((p) => { $('playLabel').textContent = `${Math.round(p * 100)}%`; });
     $('playLabel').textContent = 'Play';
     $('play').disabled = false;
-    fit();
+    setArrows(arrows);
+    $('play').focus({ preventScroll: true });
     requestAnimationFrame(frame);
+    document.body.classList.add('ready');
   } catch (e) {
     console.error(e);
     $('playLabel').textContent = 'Play';
