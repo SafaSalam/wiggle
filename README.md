@@ -46,3 +46,7 @@ Eat enough to fill the bar and the gate opens. There are four layouts, which the
 ```bash
 npm test
 ```
+
+## License
+
+[MIT](LICENSE)
