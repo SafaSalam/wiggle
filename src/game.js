@@ -1,12 +1,12 @@
 // All the rules, with no drawing and no browser APIs.
 // Call push() to turn and update(seconds) every frame, then read drain() for what happened.
-import { COLS, ROWS, GATE_X, START, levelAt } from './levels.js';
+import { layout } from './levels.js';
 
 export const GRACE = 0.09;      // extra seconds to turn away from a wall
 export const POWER_SECONDS = { magnet: 8, ghost: 6, clock: 8 };
 const POWERS = ['magnet', 'ghost', 'clock', 'scissors'];
 const MOWER_WARN = 2.4;
-const MOWER_SPEED = 6.5;        // squares per second
+const MOWER_CROSS = 3.4;        // seconds to cross the board
 const BEE_SPEED = 0.95;         // radians per second
 const MAX_BEES = 5;
 const MIN_LENGTH = 3;
@@ -22,19 +22,36 @@ export function rng(seed) {
 }
 
 const at = (list, x, y) => list.some((c) => c.x === x && c.y === y);
-const cell = ([x, y]) => ({ x, y });
 const dist = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
 
 export class Game {
-  constructor({ random = Math.random } = {}) {
+  constructor({ random = Math.random, cols = 24, rows = 14 } = {}) {
     this.random = random;
+    this.nextSize = { cols, rows };
     this.events = [];
     this.score = 0;
     this.load(1);
   }
 
+  /**
+   * Fits the board to a new window size. A small change waits for the next level. A big one lays
+   * the level out again and keeps the score, the bites eaten and the snake's length.
+   */
+  resize(cols, rows) {
+    this.nextSize = { cols, rows };
+    if (this.state !== 'play' || (Math.abs(cols - this.cols) <= 3 && Math.abs(rows - this.rows) <= 3)) return;
+    const { eaten, gateOpen, grow } = this;
+    const length = this.segs.length;
+    this.load(this.level);
+    Object.assign(this, { eaten, gateOpen, grow: Math.max(0, length + grow - this.segs.length) });
+  }
+
   load(n) {
-    const lv = levelAt(n);
+    const { cols, rows } = this.nextSize;
+    const lv = layout(n, cols, rows);
+    this.cols = cols;
+    this.rows = rows;
+    this.gateX = lv.gateX;
     this.level = n;
     this.intro = lv.intro;
     this.goal = lv.goal;
@@ -43,21 +60,21 @@ export class Game {
     this.state = 'play';
     this.gateOpen = false;
 
-    this.segs = START.cells.map((x) => ({ x, y: START.row }));
+    this.segs = lv.start;
     this.tailFrom = null;       // square the tail is leaving, for smooth drawing
-    this.dir = START.dir;
+    this.dir = [1, 0];
     this.queue = [];
     this.grow = 0;
     this.acc = 0;
     this.moving = false;
     this.grace = false;
 
-    this.hedges = lv.hedges.map(cell);
-    this.holes = lv.holes.map(cell);
-    this.mud = (lv.mud ?? []).map(cell);
-    this.hive = lv.hive ? cell(lv.hive) : null;
-    this.bees = Array.from({ length: lv.bees ?? 0 }, (_, i) => ({ a: (i * 2 * Math.PI) / lv.bees }));
-    this.gnome = lv.gnome ? { ...cell(lv.gnome), t: 0 } : null;
+    this.hedges = lv.hedges;
+    this.holes = lv.holes;
+    this.mud = lv.mud;
+    this.hive = lv.hive;
+    this.bees = Array.from({ length: lv.hive ? lv.bees : 0 }, (_, i) => ({ a: (i * 2 * Math.PI) / lv.bees }));
+    this.gnome = lv.gnome ? { ...lv.gnome, t: 0 } : null;
     this.mower = lv.mower ? { phase: 'wait', t: 3, row: 0, dir: 1, x: 0 } : null;
 
     this.power = null;          // { kind, t }
@@ -92,7 +109,7 @@ export class Game {
   }
 
   solid(x, y) {
-    return x < 0 || y < 0 || x >= COLS || y >= ROWS || at(this.hedges, x, y)
+    return x < 0 || y < 0 || x >= this.cols || y >= this.rows || at(this.hedges, x, y)
       || (this.gnome?.x === x && this.gnome?.y === y);
   }
 
@@ -103,8 +120,8 @@ export class Game {
 
   freeCell(away = 3) {
     const list = [];
-    for (let y = 0; y < ROWS; y++) {
-      for (let x = 0; x < COLS; x++) {
+    for (let y = 0; y < this.rows; y++) {
+      for (let x = 0; x < this.cols; x++) {
         if (this.taken(x, y) || at(this.mud, x, y) || dist({ x, y }, this.head) < away) continue;
         const walls = [[1, 0], [-1, 0], [0, 1], [0, -1]].filter(([a, b]) => this.solid(x + a, y + b)).length;
         if (walls < 3) list.push({ x, y });
@@ -150,7 +167,7 @@ export class Game {
     const x = this.head.x + dx;
     const y = this.head.y + dy;
 
-    if (this.gateOpen && x === GATE_X && y === -1) {
+    if (this.gateOpen && x === this.gateX && y === -1) {
       this.state = 'clear';
       this.emit('clear', { level: this.level });
       return;
@@ -246,10 +263,10 @@ export class Game {
   bumpHive() {
     this.hive = null;
     // Land well inside the board so the bees keep circling over grass.
-    const inside = (c) => c.x > 2 && c.x < COLS - 3 && c.y > 1 && c.y < ROWS - 2;
+    const inside = (c) => c.x > 2 && c.x < this.cols - 3 && c.y > 1 && c.y < this.rows - 2;
     let c = null;
     for (let i = 0; i < 60 && !(c && inside(c)); i++) c = this.freeCell(5);
-    this.hive = c ?? { x: 10, y: 5 };
+    this.hive = c ?? { x: this.cols >> 1, y: this.rows >> 1 };
     if (this.bees.length < MAX_BEES) this.bees.push({ a: this.random() * 6.28 });
     this.safeT = Math.max(this.safeT, 1);
     this.emit('hive');
@@ -270,7 +287,7 @@ export class Game {
 
   mowerRows() {
     const busy = new Set([...this.hedges, ...this.holes, this.hive, this.gnome].filter(Boolean).map((c) => c.y));
-    return Array.from({ length: ROWS }, (_, y) => y).filter((y) => !busy.has(y));
+    return Array.from({ length: this.rows }, (_, y) => y).filter((y) => !busy.has(y));
   }
 
   updateMower(dt) {
@@ -283,15 +300,15 @@ export class Game {
       Object.assign(m, {
         phase: 'warn', t: MOWER_WARN, row: rows[Math.floor(this.random() * rows.length)], dir: this.random() < 0.5 ? 1 : -1,
       });
-      m.x = m.dir > 0 ? -2 : COLS + 1;
+      m.x = m.dir > 0 ? -2 : this.cols + 1;
       this.emit('mowerWarn');
     } else if (m.phase === 'warn' && m.t <= 0) {
       m.phase = 'run';
       this.emit('mower');
     } else if (m.phase === 'run') {
-      m.x += m.dir * MOWER_SPEED * dt;
+      m.x += m.dir * (this.cols / MOWER_CROSS) * dt;
       this.mow();
-      if (m.x < -2.5 || m.x > COLS + 1.5) Object.assign(m, { phase: 'wait', t: 3 + this.random() * 3 });
+      if (m.x < -2.5 || m.x > this.cols + 1.5) Object.assign(m, { phase: 'wait', t: 3 + this.random() * 3 });
     }
   }
 
@@ -320,7 +337,7 @@ export class Game {
     const moves = [[1, 0], [-1, 0], [0, 1], [0, -1]]
       .map(([a, b]) => ({ x: g.x + a, y: g.y + b }))
       .filter((c) => !this.taken(c.x, c.y) && c.y !== row && dist(c, this.head) > 3
-        && !this.holes.some((h) => dist(h, c) < 2) && !(c.x === GATE_X && c.y === 0))
+        && !this.holes.some((h) => dist(h, c) < 2) && !(c.x === this.gateX && c.y === 0))
       .sort((a, b) => dist(a, aim) - dist(b, aim));
     if (moves[0] && dist(moves[0], aim) > 1) { Object.assign(g, moves[0]); this.emit('gnome'); }
   }

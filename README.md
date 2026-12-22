@@ -10,7 +10,9 @@ It is plain HTML, CSS and JavaScript with nothing to install or build. Serve the
 npm start
 ```
 
-Steer with the arrow keys or WASD, by swiping, or with the on-screen arrows. Space, P or Esc pauses.
+Steer with the arrow keys or WASD, or by swiping. Touch screens can turn on arrow buttons in the pause menu. Space, P or Esc pauses.
+
+The garden fills the window: bigger windows get more squares, not bigger ones.
 
 ## Rules
 
@@ -26,19 +28,21 @@ Steer with the arrow keys or WASD, by swiping, or with the on-screen arrows. Spa
 | Mud | Slows you for 2 seconds |
 | Magnet, Ghost, Slow time, Snip | Power-ups |
 
-Eat enough to fill the bar and the gate opens. There are four layouts, which then repeat a little faster.
+Eat enough and the gate opens. There are four layouts, which then repeat a little faster.
 
 ## Code
 
 | Path | Holds |
 | --- | --- |
-| `src/levels.js` | Board size and level layouts |
+| `src/levels.js` | Levels, laid out for any board size |
 | `src/game.js` | All the rules, with no drawing |
 | `src/snake.js` | The snake's body |
-| `src/render.js` | Everything else on the board |
+| `src/scenery.js` | Fits the garden to the window and paints its background |
+| `src/render.js` | Everything that moves |
 | `src/input.js`, `src/audio.js` | Controls and sounds |
 | `src/main.js` | Screens, score and the game loop |
-| `tools/bot.js` | A computer player that the tests use |
+| `src/autopilot.js` | The computer player behind the start screen |
+| `tools/bot.js` | Runs whole games for the tests |
 | `tools/shots.mjs` | Plays in a real browser and saves pictures (needs Playwright) |
 
 ## Test
