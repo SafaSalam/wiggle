@@ -1,5 +1,5 @@
 // Turns the snake's squares into a smooth, tapered body and paints it.
-const SPOT_GAP = 46;
+const SPOT_GAP = 36;
 const SKIN = { line: '#2b2a86', dark: '#4745cf', base: '#6a6cf5', light: '#98a2ff', spot: '#c3f07a', spotIn: '#7ecb4b' };
 
 const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
@@ -66,7 +66,7 @@ function outline(ctx, pts, width, m, ox, oy) {
 }
 
 export function drawBody(ctx, game, size, flash = false) {
-  const W = size * 0.39;
+  const W = size * 0.27; // half the body width
   let d = 0;
   const parts = runs(game).map((r) => {
     const m = measure(smooth(r, size), d);
@@ -80,7 +80,7 @@ export function drawBody(ctx, game, size, flash = false) {
   ctx.save();
   ctx.lineJoin = 'round';
   ctx.fillStyle = 'rgba(11,32,48,.26)';
-  for (const p of parts) if (p.length > 1) { outline(ctx, p, width, 1, 8, 12); ctx.fill(); }
+  for (const p of parts) if (p.length > 1) { outline(ctx, p, width, 1, 6, 9); ctx.fill(); }
 
   const layer = (m, ox, oy, color) => {
     ctx.fillStyle = color;
