@@ -1,6 +1,8 @@
 # Wiggle
 
-A snake game set in a cottage garden. Steer Pip to eat, grow and get out through the garden gate, without being mown.
+Pip is a radish with places to be. Gather the harvest, grow a garden on Pip's back, and slip out through the gate without being mown.
+
+Each level is a time of day, from morning to a lantern-lit night. Every bite opens a flower on the fence and another on Pip.
 
 ## Play
 
@@ -18,8 +20,8 @@ The garden fills the window: bigger windows get more squares, not bigger ones.
 
 | Thing | What it does |
 | --- | --- |
-| Apple | 1 point |
-| Strawberry | 3 points, disappears after 8 seconds |
+| Crops | 1 point each |
+| Golden berry | 3 points, disappears after 8 seconds |
 | Lawnmower | Marks a row, then sweeps it. Trims tails; ends the run if it meets the head |
 | Bees | A sting costs 2 segments |
 | Hive | Bump it and it rolls away, with one more bee |
@@ -28,7 +30,7 @@ The garden fills the window: bigger windows get more squares, not bigger ones.
 | Mud | Slows you for 2 seconds |
 | Magnet, Ghost, Slow time, Snip | Power-ups |
 
-Eat enough and the gate opens. There are four layouts, which then repeat a little faster.
+When every bud on the fence is in bloom, the gate opens. Four levels make a day; the next day runs a little faster.
 
 ## Code
 

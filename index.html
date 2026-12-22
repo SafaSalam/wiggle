@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>Wiggle</title>
-<meta name="claude:search" content="A playable snake game set in a cottage garden. Steer Pip, a blue snake with a leaf sprout, to eat apples and strawberries while dodging a lawnmower, bees, mole holes, mud, hedges and a sneaky gnome. Collect enough to open the garden gate and reach the next level. Bright cartoon look; keyboard, swipe or on-screen arrows. Similar to Google Snake.">
+<meta name="claude:search" content="A playable garden game in the snake family. Steer Pip, a radish snake that grows flowers on its back, to gather crops while dodging a lawnmower, bees, mole holes, mud, hedges and a sneaky gnome. Each level is a time of day, from morning to a lantern-lit night. Keyboard, swipe or on-screen arrows.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#23683c">
-<link rel="icon" href="assets/apple.svg" type="image/svg+xml">
+<link rel="icon" href="assets/pip-idle.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;700;800;900&display=swap">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -15,8 +15,9 @@
 <main id="game">
   <canvas id="board" role="img" aria-label="The garden"></canvas>
   <div id="hud">
-    <div class="pill score"><img src="assets/apple.svg" alt=""><b id="score" aria-label="Score">0</b><span id="best"></span></div>
-    <div class="pill goal"><span id="level">Level 1</span><div id="pips" role="img" aria-label=""></div><img id="gateIcon" src="assets/gate-closed.svg" alt=""></div>
+    <div class="sign score"><img src="assets/basket.svg" alt=""><b id="score" aria-label="Score">0</b><span id="best"></span></div>
+    <div class="sign when"><i class="orb" aria-hidden="true"></i><span><small id="day">Day 1</small><b id="time">Morning</b></span></div>
+    <p id="goal" class="hidden-text" aria-live="polite"></p>
     <div class="buttons">
       <button type="button" class="round wide-only" data-mute aria-label="Sound"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z" fill="currentColor"/><path class="on" d="M15.5 9a4.5 4.5 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/><path class="off" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button>
       <button type="button" class="round" data-pause aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg></button>
@@ -61,7 +62,7 @@
   <div class="card">
     <img class="peek" src="assets/pip-dizzy.svg" alt="Pip, seeing stars">
     <h2 id="overTitle">Pip crashed!</h2>
-    <p class="final"><img src="assets/apple.svg" alt="Score"><b id="finalScore">0</b></p>
+    <p class="final"><img src="assets/basket.svg" alt="Score"><b id="finalScore">0</b></p>
     <p id="finalNote"></p>
     <button type="button" class="big" data-play data-focus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.3-5.2M19 3.5V8h-4.5"/></svg>Play again</button>
     <div class="row"><button type="button" class="chip" data-home><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6.5 10v9h11v-9"/></svg>Start screen</button></div>
@@ -71,11 +72,11 @@
 <section data-panel="help" class="over" role="dialog" aria-labelledby="helpTitle" hidden>
   <div class="card help">
     <h2 id="helpTitle">How to play</h2>
-    <p><span class="mouse-only">Steer with the arrow keys or WASD. Space pauses.</span><span class="touch-only">Swipe anywhere to steer. Arrow buttons are in the pause menu.</span> Eat enough to open the gate, then leave through it.</p>
+    <p><span class="mouse-only">Steer with the arrow keys or WASD. Space pauses.</span><span class="touch-only">Swipe anywhere to steer. Arrow buttons are in the pause menu.</span> Every bite opens a flower on the fence. When they are all in bloom, leave through the gate.</p>
     <h3>Eat</h3>
     <ul>
-      <li><img src="assets/apple.svg" alt=""><span><b>Apple</b> 1 point</span></li>
-      <li><img src="assets/berry.svg" alt=""><span><b>Strawberry</b> 3 points, but be quick</span></li>
+      <li><img src="assets/carrot.svg" alt=""><span><b>Crops</b> 1 point each</span></li>
+      <li><img src="assets/berry.svg" alt=""><span><b>Golden berry</b> 3 points, but be quick</span></li>
     </ul>
     <h3>Watch out</h3>
     <ul>

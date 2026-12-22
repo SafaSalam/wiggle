@@ -7,7 +7,7 @@ const RIGHT = [1, 0]; const LEFT = [-1, 0]; const UP = [0, -1]; const DOWN = [0,
 /** A bare board: no enemies, food parked in a corner. */
 function bare(seed = 1) {
   const g = new Game({ random: rng(seed), cols: 20, rows: 11 });
-  Object.assign(g, { hedges: [], holes: [], mud: [], hive: null, bees: [], gnome: null, mower: null, apple: { x: 0, y: 10 } });
+  Object.assign(g, { hedges: [], holes: [], mud: [], hive: null, bees: [], gnome: null, mower: null, crop: { x: 0, y: 10 } });
   g.drain();
   return g;
 }
@@ -27,13 +27,20 @@ test('ignores a turn straight back and keeps two quick turns', () => {
   assert.deepEqual(g.queue, [UP, LEFT]);
 });
 
-test('an apple scores 1 and grows the snake; a strawberry scores 3', () => {
+test('a crop scores 1 and grows the snake; a strawberry scores 3', () => {
   const g = bare();
-  g.apple = { x: 7, y: 5 };
+  g.crop = { x: 7, y: 5 };
   g.berry = { x: 8, y: 5, t: 9 };
-  g.tick(); g.tick(); g.apple = { x: 0, y: 10 }; g.tick();
+  g.tick(); g.tick(); g.crop = { x: 0, y: 10 }; g.tick();
   assert.equal(g.score, 4);
   assert.equal(g.segs.length, 6);
+});
+
+test('crops take turns, so the harvest is mixed', () => {
+  const g = new Game({ random: rng(3), cols: 20, rows: 11 });
+  const seen = [g.crop.look];
+  for (let i = 0; i < 3; i++) { Object.assign(g.crop, { x: g.head.x, y: g.head.y }); g.collect(); seen.push(g.crop.look); }
+  assert.equal(new Set(seen).size, 4);
 });
 
 test('a wall gives one last chance to turn, then crashes', () => {
@@ -138,15 +145,15 @@ test('snip halves the tail and keeps the score', () => {
 test('the magnet pulls nearby food in', () => {
   const g = bare();
   g.power = { kind: 'magnet', t: 5 };
-  g.apple = { x: 9, y: 7 };
+  g.crop = { x: 9, y: 7 };
   g.tick();
-  assert.equal(Math.abs(g.apple.x - 7) + Math.abs(g.apple.y - 5), 3);
+  assert.equal(Math.abs(g.crop.x - 7) + Math.abs(g.crop.y - 5), 3);
 });
 
 test('the gate opens at the goal and leads to the next level', () => {
   const g = bare();
   g.eaten = g.goal - 1;
-  g.apple = { x: 7, y: 5 };
+  g.crop = { x: 7, y: 5 };
   g.tick();
   assert.ok(g.gateOpen);
   g.segs = [0, 1, 2].map((y) => ({ x: g.gateX, y })); g.dir = UP; g.grow = 0;

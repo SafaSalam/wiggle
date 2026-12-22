@@ -6,7 +6,7 @@ const UP = [0, -1];
 /** A simple player: walks the shortest safe path to food or the gate. */
 export function steer(g) {
   const key = (x, y) => y * g.cols + x;
-  const goal = g.gateOpen ? { x: g.gateX, y: 0 } : g.apple;
+  const goal = g.gateOpen ? { x: g.gateX, y: 0 } : g.crop;
   const block = new Set(g.segs.slice(0, -1).map((s) => key(s.x, s.y)));
   const row = g.mower && g.mower.phase !== 'wait' ? g.mower.row : -1;
   const ok = (x, y) => !g.solid(x, y) && !block.has(key(x, y)) && !g.holes.some((h) => h.x === x && h.y === y) && !(g.hive?.x === x && g.hive?.y === y);
