@@ -20,7 +20,7 @@ const SPRITES = {
   'pip-idle': [200, 230, 100, 160], 'pip-eat': [200, 230, 100, 160], 'pip-scared': [200, 230, 100, 160],
   'pip-dizzy': [200, 230, 100, 160], 'pip-power': [200, 230, 100, 160],
 };
-const HEAD = 0.46;
+const HEAD = 0.41;
 
 function loadImage(src) {
   return new Promise((ok, fail) => {
@@ -210,7 +210,7 @@ export class Renderer {
     const bump = mood === 'eat' ? 1 + Math.sin(Math.min(1, this.mood.t / 0.3) * Math.PI) * 0.14 : 1;
     ctx.fillStyle = 'rgba(11,32,48,.24)';
     ctx.beginPath();
-    ctx.ellipse(this.cx(h.x) + 9, this.cy(h.y) + 18, 34, 22, 0, 0, 7);
+    ctx.ellipse(this.cx(h.x) + 9, this.cy(h.y) + 15, 29, 18, 0, 0, 7);
     ctx.fill();
     if (game.power) {
       ctx.lineWidth = 7;
