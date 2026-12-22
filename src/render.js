@@ -1,11 +1,12 @@
 // Draws the game over the garden. Lengths are in artwork units: one square is SIZE wide.
 import { POWER_SECONDS } from './game.js';
 import { drawBody } from './snake.js';
-import { SIZE, boardFor, place, paintGarden } from './scenery.js';
+import { SIZE, TIMES, boardFor, place, paintGarden } from './scenery.js';
 
 // name: [width, height, x of centre, y of centre]
 const SPRITES = {
-  apple: [68, 68, 34, 36], berry: [68, 68, 34, 36],
+  carrot: [68, 68, 34, 36], blueberry: [68, 68, 34, 36], plum: [68, 68, 34, 36], corn: [68, 68, 34, 36],
+  berry: [68, 68, 34, 36],
   magnet: [88, 88, 42, 42], ghost: [88, 88, 42, 42], clock: [88, 88, 42, 42], scissors: [88, 88, 42, 42],
   mower: [152, 100, 78, 48], bee: [72, 76, 36, 40], hive: [92, 92, 44, 44],
   hole: [80, 72, 40, 36], mole: [80, 92, 40, 54], mud: [112, 72, 56, 36], gnome: [80, 112, 36, 74],
@@ -21,6 +22,8 @@ const SPRITES = {
   'pip-dizzy': [200, 230, 100, 160], 'pip-power': [200, 230, 100, 160],
 };
 const HEAD = 0.41;
+const BRIGHT = /^(pip|carrot|blueberry|plum|corn|berry|magnet|ghost|clock|scissors|bee|butterfly)/;
+const BLOOMS = [['#ff7fb4', '#ffe27a'], ['#ffd84d', '#e0702a'], ['#ffffff', '#ffc02e'], ['#b79bff', '#ffe27a']];
 
 function loadImage(src) {
   return new Promise((ok, fail) => {
@@ -72,7 +75,9 @@ export class Renderer {
 
   /** Vector art is slow to redraw every frame, so each piece is painted once per size. */
   fit(game) {
-    if (this.garden && this.cols === game.cols && this.rows === game.rows) return;
+    if (this.garden && this.cols === game.cols && this.rows === game.rows && this.day === game.time) return;
+    this.day = game.time;
+    this.look = TIMES[game.time];
     this.cols = game.cols;
     this.rows = game.rows;
     this.place = place(game.cols, game.rows, this.w, this.h, this.top, this.bottom);
@@ -82,7 +87,13 @@ export class Renderer {
       const k = (n.startsWith('pip') ? 0.6 : 1) * this.scale;
       c.width = Math.max(1, Math.ceil(pw * k));
       c.height = Math.max(1, Math.ceil(ph * k));
-      c.getContext('2d').drawImage(this.images[n], 0, 0, pw * k, ph * k);
+      const g = c.getContext('2d');
+      g.drawImage(this.images[n], 0, 0, pw * k, ph * k);
+      if (this.look.dim && !BRIGHT.test(n)) { // obstacles pick up the colour of the light
+        g.globalCompositeOperation = 'source-atop';
+        g.fillStyle = this.look.dim;
+        g.fillRect(0, 0, c.width, c.height);
+      }
       this.cache[n] = c;
     }
     this.garden = document.createElement('canvas');
@@ -93,7 +104,7 @@ export class Renderer {
     paintGarden(g, this.place, game.cols, game.rows, game.gateX, (ctx, n, x, y, k) => {
       const [w, h, ox, oy] = SPRITES[n];
       ctx.drawImage(this.cache[n], x - ox * k, y - oy * k, w * k, h * k);
-    });
+    }, game.time);
   }
 
   sprite(name, x, y, { k = 1, r = 0, flip = 1, sy = 1, alpha = 1 } = {}) {
@@ -118,7 +129,7 @@ export class Renderer {
     }
   }
 
-  pop(x, y, text) { this.pops.push({ x: this.cx(x), y: this.cy(y) - 30, text, t: 0 }); }
+  pop(x, y, text) { this.pops.push({ x: this.cx(x), y: this.cy(y) - 66, text, t: 0 }); }
 
   reset() { this.bits = []; this.pops = []; this.soft = {}; this.shake = 0; this.mood = { name: 'idle', t: 0 }; }
 
@@ -148,6 +159,8 @@ export class Renderer {
     ctx.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     if (this.shake && !this.calm) ctx.translate(Math.sin(t * 70) * 9 * this.shake, Math.cos(t * 57) * 7 * this.shake);
     this.sprite(game.gateOpen ? 'gate-open' : 'gate-closed', this.cx(game.gateX), this.place.y + 8);
+    this.vine(game, dt);
+    if (this.look.lamps) this.glow(game, t);
     if (game.gateOpen) this.gateArrow(game, t);
 
     for (const m of game.mud) this.sprite('mud', this.cx(m.x), this.cy(m.y), { k: 0.6 });
@@ -160,7 +173,7 @@ export class Renderer {
 
     ctx.save();
     ctx.translate(this.place.x, this.place.y);
-    drawBody(ctx, game, SIZE, game.safeT > 0.9 && Math.floor(t * 16) % 2 === 0);
+    drawBody(ctx, game, SIZE, game.safeT > 0.9 && Math.floor(t * 16) % 2 === 0, this.calm ? 0 : t);
     ctx.restore();
 
     // Standing things, back to front.
@@ -170,10 +183,16 @@ export class Renderer {
       const s = this.ease(key, c, dt);
       const grow = this.calm ? 1 : Math.min(1, (t - s.born) * 5);
       const fade = c.t !== undefined && c.t < 2.5 && Math.floor(t * 7) % 2 ? 0.35 : 1;
-      things.push([s.y, () => this.sprite(name, this.cx(s.x), this.cy(s.y) + bob(s.x), { k: k * grow, alpha: fade })]);
+      const [x, y] = [this.cx(s.x), this.cy(s.y)];
+      const halo = ctx.createRadialGradient(x, y, 6, x, y, 44); // keeps food easy to spot in any light
+      halo.addColorStop(0, 'rgba(255,253,230,.75)');
+      halo.addColorStop(1, 'rgba(255,253,230,0)');
+      ctx.fillStyle = halo;
+      ctx.fillRect(x - 44, y - 44, 88, 88);
+      things.push([s.y, () => this.sprite(name, x, y + bob(s.x), { k: k * grow, alpha: fade })]);
     };
-    food('apple', game.apple, 'apple', 0.95);
-    food('berry', game.berry, 'berry', 0.95);
+    food(game.crop?.look ?? 'carrot', game.crop, 'crop', 1);
+    food('berry', game.berry, 'berry', 1);
     food(game.item?.kind, game.item, 'item', 0.72);
     if (game.hive) {
       const s = this.ease('hive', game.hive, dt);
@@ -199,6 +218,7 @@ export class Renderer {
       const { x, y, w, h } = this.place;
       this.sprite('butterfly', x + w * (0.5 + Math.sin(f) * 0.47), y + h * (0.5 + Math.sin(f * 2.3) * 0.38), { k: 0.72, r: Math.sin(f * 3) * 0.4, sy: 0.75 + 0.25 * Math.sin(t * 13), alpha: 0.95 });
     }
+    if (this.look.lamps) this.fireflies(t);
     this.effects(dt);
   }
 
@@ -237,6 +257,98 @@ export class Renderer {
     this.sprite(`pip-${mood}`, this.cx(h.x), this.cy(h.y) - 6, {
       k: HEAD * bump, flip: this.flip, r: game.dir[1] * 0.1 * this.flip, alpha: game.has('ghost') ? 0.7 : 1,
     });
+  }
+
+  /** The vine on the fence is the progress bar: one bud opens for each bite. */
+  vine(game, dt) {
+    const { ctx } = this;
+    const x0 = this.place.x - 10;
+    const x1 = this.cx(game.gateX) - 62;
+    const y = (x) => this.place.y - 30 + Math.sin((x - x0) / 46) * 8;
+    if (this.vineFor !== game.level || this.grown > game.eaten) { this.vineFor = game.level; this.grown = game.eaten; }
+    this.grown = this.calm ? game.eaten : Math.min(game.eaten, this.grown + dt * 2.5);
+    const at = (n) => x0 + ((x1 - x0) * n) / game.goal;
+    const line = (to, color, w) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      ctx.moveTo(x0, y(x0));
+      for (let x = x0; x <= to; x += 8) ctx.lineTo(x, y(x));
+      ctx.stroke();
+    };
+    ctx.lineCap = ctx.lineJoin = 'round';
+    line(x1, '#5e7f52', 5);
+    const done = at(Math.min(game.goal, this.grown));
+    if (this.grown > 0) { line(done, '#1f6b34', 10); line(done, '#5cc04a', 6); }
+    ctx.beginPath();
+    for (let x = x0 + 24, i = 0; x < done - 6; x += 24, i++) { ctx.moveTo(x, y(x)); ctx.ellipse(x + 5, y(x) + (i % 2 ? 9 : -9), 9, 5, i % 2 ? 0.7 : -0.7, 0, 7); }
+    ctx.fillStyle = '#5cc04a';
+    ctx.fill();
+    for (let n = 1; n <= game.goal; n++) {
+      const x = at(n) - 4;
+      const open = Math.max(0, Math.min(1, (this.grown - n + 0.35) / 0.35));
+      const r = 21 * (open < 1 ? open : 1);
+      ctx.fillStyle = '#2f7a35';
+      ctx.beginPath(); ctx.ellipse(x, y(x), 8, 11, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#ff9cc8';
+      ctx.beginPath(); ctx.ellipse(x, y(x) - 7, 5, 6, 0, 0, 7); ctx.fill();
+      if (!r) continue;
+      if (this.look.lamps) this.light(x, y(x), 80, 0.5);
+      const [petal, middle] = BLOOMS[n % BLOOMS.length];
+      for (const [color, grow, dy] of [['rgba(14,48,34,.35)', 1.05, 4], [petal, 1, 0]]) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) { ctx.moveTo(x, y(x) + dy); ctx.arc(x + Math.cos(k * 1.047) * r * 0.62, y(x) + dy + Math.sin(k * 1.047) * r * 0.62, r * 0.46 * grow, 0, 7); }
+        ctx.fill();
+      }
+      ctx.fillStyle = middle;
+      ctx.beginPath(); ctx.arc(x, y(x), r * 0.36, 0, 7); ctx.fill();
+    }
+  }
+
+  light(x, y, r, strength) {
+    const { ctx } = this;
+    const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(255,214,120,${strength})`);
+    g.addColorStop(0.5, `rgba(255,190,100,${strength * 0.35})`);
+    g.addColorStop(1, 'rgba(255,180,90,0)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+    ctx.restore();
+  }
+
+  /** Night: Pip, the food and a row of lanterns light the lawn. */
+  glow(game, t) {
+    const h = game.headPos();
+    const flicker = this.calm ? 0 : Math.sin(t * 5) * 0.02;
+    this.light(this.cx(h.x), this.cy(h.y), 300, 0.46 + flicker);
+    for (const c of [game.crop, game.berry, game.item]) if (c) this.light(this.cx(c.x), this.cy(c.y), 130, 0.4);
+    if (game.hive) this.light(this.cx(game.hive.x), this.cy(game.hive.y), 130, 0.22);
+    const { ctx, place: p } = this;
+    for (const x of [p.x - 20, p.x + p.w + 20]) {
+      for (let y = p.y + 90; y < p.y + p.h; y += 260) {
+        this.light(x, y, 190, 0.5 + flicker);
+        ctx.fillStyle = '#3a2a44';
+        ctx.beginPath(); ctx.roundRect(x - 13, y - 19, 26, 38, 8); ctx.fill();
+        ctx.fillStyle = '#ffe08a';
+        ctx.beginPath(); ctx.roundRect(x - 8, y - 11, 16, 24, 6); ctx.fill();
+        ctx.fillStyle = '#fffbe0';
+        ctx.beginPath(); ctx.ellipse(x, y + 3, 4, 7, 0, 0, 7); ctx.fill();
+      }
+    }
+  }
+
+  fireflies(t) {
+    const { place: p } = this;
+    for (let i = 0; i < 14; i++) {
+      const s = this.calm ? i * 9 : t * 0.16 + i * 9;
+      const x = p.x + p.w * (0.5 + 0.48 * Math.sin(s * (1 + (i % 3) * 0.2) + i));
+      const y = p.y + p.h * (0.5 + 0.46 * Math.sin(s * 1.3 + i * 2.1));
+      const on = 0.5 + 0.5 * Math.sin((this.calm ? 0 : t) * 2 + i * 1.7);
+      this.light(x, y, 26, 0.25 + on * 0.6);
+    }
   }
 
   gateArrow(game, t) {
