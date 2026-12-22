@@ -1,7 +1,7 @@
 // Boards come in many sizes, so levels say what they contain and roughly where.
 // Spots are fractions of the board: [0, 0] is the top left, [1, 1] the bottom right.
 export const MIN_BOARD = { cols: 10, rows: 9 };
-export const MAX_BOARD = { cols: 38, rows: 22 };
+export const MAX_BOARD = { cols: 46, rows: 32 };
 
 /** Hedge shapes, as squares from their top left corner. */
 const SHAPE = {

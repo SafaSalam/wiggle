@@ -156,13 +156,23 @@ test('the gate opens at the goal and leads to the next level', () => {
   assert.deepEqual([g.level, g.state], [2, 'play']);
 });
 
-test('a new window size waits for the next level', () => {
+test('a slightly different window waits for the next level', () => {
   const g = bare();
-  g.resize(30, 16);
+  g.resize(22, 13);
   g.tick();
   assert.deepEqual([g.cols, g.rows], [20, 11]);
   g.state = 'clear'; g.next();
-  assert.deepEqual([g.cols, g.rows, g.gateX], [30, 16, 26]);
+  assert.deepEqual([g.cols, g.rows, g.gateX], [22, 13, 18]);
+});
+
+test('a very different window lays the level out again and keeps your progress', () => {
+  const g = bare();
+  Object.assign(g, { score: 9, eaten: 5, gateOpen: true });
+  g.segs = [9, 8, 7, 6, 5, 4, 3, 2].map((x) => ({ x, y: 5 }));
+  g.resize(13, 24);
+  assert.deepEqual([g.cols, g.rows, g.score, g.eaten, g.gateOpen, g.level], [13, 24, 9, 5, true, 1]);
+  assert.equal(g.segs.length + g.grow, 8);
+  assert.ok(g.segs.every((s) => s.x >= 0 && s.x < 13));
 });
 
 test('every layout is fair on every board size', () => {
@@ -195,6 +205,6 @@ test('every layout is fair on every board size', () => {
       }
     }
   }
-  assert.equal(sizes, 29 * 14);
+  assert.equal(sizes, 37 * 24);
   assert.ok(levelAt(40).stepMs >= 90);
 });

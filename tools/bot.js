@@ -3,7 +3,7 @@ import { Game, rng } from '../src/game.js';
 import { steer } from '../src/autopilot.js';
 
 // From the smallest phone to the widest screen.
-const SIZES = [[10, 9], [13, 19], [24, 14], [30, 11], [38, 22]];
+const SIZES = [[10, 9], [13, 19], [24, 14], [30, 11], [46, 32]];
 
 /** Plays one game for up to four minutes of game time and checks the rules hold on every frame. */
 export function playGame(seed) {

@@ -33,8 +33,18 @@ export class Game {
     this.load(1);
   }
 
-  /** The size to use from the next level on. The board never changes under a moving snake. */
-  resize(cols, rows) { this.nextSize = { cols, rows }; }
+  /**
+   * Fits the board to a new window size. A small change waits for the next level. A big one lays
+   * the level out again and keeps the score, the bites eaten and the snake's length.
+   */
+  resize(cols, rows) {
+    this.nextSize = { cols, rows };
+    if (this.state !== 'play' || (Math.abs(cols - this.cols) <= 3 && Math.abs(rows - this.rows) <= 3)) return;
+    const { eaten, gateOpen, grow } = this;
+    const length = this.segs.length;
+    this.load(this.level);
+    Object.assign(this, { eaten, gateOpen, grow: Math.max(0, length + grow - this.segs.length) });
+  }
 
   load(n) {
     const { cols, rows } = this.nextSize;
