@@ -17,6 +17,7 @@ const SHAPE = {
 // Hedges are placed in order. Any that would block something, or crowd a small board, are left out.
 export const LEVELS = [
   {
+    time: 'Morning',
     intro: 'Mind the mower. It sweeps the striped row.',
     goal: 6,
     stepMs: 150,
@@ -25,6 +26,7 @@ export const LEVELS = [
     mower: true,
   },
   {
+    time: 'Golden hour',
     intro: 'Bees! A sting costs you 2 segments.',
     goal: 7,
     stepMs: 142,
@@ -35,6 +37,7 @@ export const LEVELS = [
     mower: true,
   },
   {
+    time: 'Sunset',
     intro: 'The gnome moves when you look away.',
     goal: 8,
     stepMs: 135,
@@ -45,6 +48,7 @@ export const LEVELS = [
     mower: false,
   },
   {
+    time: 'Night',
     intro: 'Everything at once. Good luck.',
     goal: 10,
     stepMs: 128,

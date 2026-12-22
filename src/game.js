@@ -3,6 +3,7 @@
 import { layout } from './levels.js';
 
 export const GRACE = 0.09;      // extra seconds to turn away from a wall
+export const CROPS = ['carrot', 'blueberry', 'plum', 'corn'];
 export const POWER_SECONDS = { magnet: 8, ghost: 6, clock: 8 };
 const POWERS = ['magnet', 'ghost', 'clock', 'scissors'];
 const MOWER_WARN = 2.4;
@@ -30,6 +31,7 @@ export class Game {
     this.nextSize = { cols, rows };
     this.events = [];
     this.score = 0;
+    this.picked = 0;            // decides which crop comes next
     this.load(1);
   }
 
@@ -54,6 +56,7 @@ export class Game {
     this.gateX = lv.gateX;
     this.level = n;
     this.intro = lv.intro;
+    this.time = lv.time;
     this.goal = lv.goal;
     this.stepMs = lv.stepMs;
     this.eaten = 0;
@@ -82,8 +85,8 @@ export class Game {
     this.safeT = 0;             // no second sting straight after the first
     this.berry = null;
     this.item = null;
-    this.apple = null;
-    this.apple = this.freeCell(4);
+    this.crop = null;
+    this.crop = this.newCrop(4);
     this.emit('level', { level: n });
   }
 
@@ -115,7 +118,7 @@ export class Game {
 
   taken(x, y) {
     return this.solid(x, y) || at(this.segs, x, y) || at(this.holes, x, y)
-      || [this.hive, this.apple, this.berry, this.item].some((c) => c && c.x === x && c.y === y);
+      || [this.hive, this.crop, this.berry, this.item].some((c) => c && c.x === x && c.y === y);
   }
 
   freeCell(away = 3) {
@@ -205,15 +208,15 @@ export class Game {
 
   collect() {
     const on = (c) => c && c.x === this.head.x && c.y === this.head.y;
-    for (const kind of ['apple', 'berry']) {
+    for (const kind of ['crop', 'berry']) {
       if (!on(this[kind])) continue;
-      const points = kind === 'apple' ? 1 : 3;
+      const points = kind === 'crop' ? 1 : 3;
       this[kind] = null;
       this.score += points;
       this.grow++;
       this.eaten++;
       this.emit('eat', { kind, points });
-      if (kind === 'apple') this.apple = this.freeCell();
+      if (kind === 'crop') this.crop = this.newCrop();
       if (this.eaten % 4 === 0 && !this.berry) this.berry = this.timed(8);
       if (this.eaten % 3 === 0 && !this.item) {
         this.item = this.timed(10);
@@ -230,13 +233,18 @@ export class Game {
     }
   }
 
+  newCrop(away) {
+    const c = this.freeCell(away);
+    return c && { ...c, look: CROPS[this.picked++ % CROPS.length] };
+  }
+
   timed(t) {
     const c = this.freeCell();
     return c && { ...c, t };
   }
 
   pullFood() {
-    for (const kind of ['apple', 'berry']) {
+    for (const kind of ['crop', 'berry']) {
       const c = this[kind];
       if (!c) continue;
       const dx = this.head.x - c.x;
@@ -333,7 +341,7 @@ export class Game {
     if (g.t < 1.5) return;
     g.t = 0;
     const row = this.mower && this.mower.phase !== 'wait' ? this.mower.row : -1;
-    const aim = this.apple ?? this.head;
+    const aim = this.crop ?? this.head;
     const moves = [[1, 0], [-1, 0], [0, 1], [0, -1]]
       .map(([a, b]) => ({ x: g.x + a, y: g.y + b }))
       .filter((c) => !this.taken(c.x, c.y) && c.y !== row && dist(c, this.head) > 3
