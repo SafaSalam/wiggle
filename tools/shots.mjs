@@ -18,16 +18,17 @@ const url = `http://localhost:${server.address().port}/`;
 const browser = await chromium.launch();
 const errors = [];
 
-async function run(name, viewport, level) {
-  const page = await browser.newPage({ viewport, hasTouch: viewport.width < 900 });
+async function run(name, viewport, level, touch = false) {
+  const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch });
   page.on('pageerror', (e) => errors.push(`${name}: ${e.message}`));
   page.on('console', (m) => m.type() === 'error' && errors.push(`${name}: ${m.text()}`));
   await page.goto(url);
   await page.waitForSelector('#play:not([disabled])', { timeout: 6000 });
-  if (level === 1) await page.screenshot({ path: `${out}/${name}-start.png` });
+  if (level === 1) { await page.waitForTimeout(2500); await page.screenshot({ path: `${out}/${name}-start.png` }); }
   await page.click('#play');
+  if (level === 1) { await page.waitForTimeout(700); await page.screenshot({ path: `${out}/${name}-intro.png` }); }
   await page.evaluate(async (lv) => {
-    const { steer } = await import('/tools/bot.js');
+    const { steer } = await import('/src/autopilot.js');
     if (lv > 1) window.wiggle.load(lv);
     window.bot = setInterval(() => {
       const g = window.wiggle;
@@ -46,24 +47,25 @@ async function run(name, viewport, level) {
   const st = await page.evaluate(() => ({ screen: document.body.dataset.screen, score: window.wiggle.score, level: window.wiggle.level, len: window.wiggle.segs.length }));
   console.log(name, JSON.stringify(st), `${fps} fps`);
   if (level === 1) {
+    if (st.screen === 'over') await page.click('.over:not([hidden]) [data-play]'); // the bot lost early
     await page.evaluate(() => clearInterval(window.bot));
-    if (st.screen === 'play') await page.keyboard.press('KeyP');
+    await page.keyboard.press('KeyP');
     await page.waitForTimeout(150);
     await page.screenshot({ path: `${out}/${name}-pause.png` });
-    await page.click('.over:not([hidden]) [data-help], .over:not([hidden]) [data-home]');
+    await page.click('.over:not([hidden]) [data-help]');
     await page.waitForTimeout(100);
     await page.screenshot({ path: `${out}/${name}-help.png` });
     await page.keyboard.press('Escape');
     await page.evaluate(() => { if (document.body.dataset.screen === 'pause') document.querySelector('[data-resume]').click(); });
-    await page.waitForFunction(() => document.body.dataset.screen === 'over', null, { timeout: 12000 }).catch(() => errors.push(`${name}: never crashed`));
+    await page.waitForFunction(() => document.body.dataset.screen === 'over', null, { timeout: 15000 }).catch(() => errors.push(`${name}: never crashed`));
     await page.screenshot({ path: `${out}/${name}-over.png` });
   }
   await page.close();
 }
 await Promise.all([
-  run('wide', { width: 1280, height: 800 }, 1), run('phone', { width: 390, height: 844 }, 1),
-  run('level4', { width: 1280, height: 800 }, 4), run('level3', { width: 1440, height: 820 }, 3),
-  run('landscape', { width: 844, height: 390 }, 2),
+  run('laptop', { width: 1280, height: 680 }, 1), run('phone', { width: 390, height: 780 }, 1, true),
+  run('desktop', { width: 1920, height: 960 }, 4), run('tablet', { width: 820, height: 1100 }, 3, true),
+  run('landscape', { width: 800, height: 360 }, 2, true), run('panel', { width: 760, height: 620 }, 2),
 ]);
 await browser.close();
 server.close();
