@@ -8,6 +8,10 @@ Pip is a radish with places to be. Gather the harvest, grow a garden on Pip's ba
 
 Each level is a time of day, from morning to a lantern-lit night. Every bite opens a flower on the fence and another on Pip.
 
+| Pip in the garden | The start screen |
+| --- | --- |
+| ![Pip in the garden](docs/screenshots/garden.jpg) | ![The start screen](docs/screenshots/night.jpg) |
+
 ## Play
 
 It is plain HTML, CSS and JavaScript with nothing to install or build. Serve the folder and open http://localhost:5173:
