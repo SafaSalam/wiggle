@@ -1,5 +1,9 @@
 # Wiggle
 
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+![JavaScript](https://img.shields.io/badge/JavaScript-F7DF1E?logo=javascript&logoColor=black)
+![HTML and CSS](https://img.shields.io/badge/HTML%20and%20CSS-E34F26?logo=html5&logoColor=white)
+
 Pip is a radish with places to be. Gather the harvest, grow a garden on Pip's back, and slip out through the gate without being mown.
 
 Each level is a time of day, from morning to a lantern-lit night. Every bite opens a flower on the fence and another on Pip.
